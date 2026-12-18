@@ -251,6 +251,7 @@ textarea.big:focus{box-shadow:0 0 0 3px var(--lime)}
 .gcard{position:absolute;z-index:9;left:16px;right:16px;bottom:calc(100px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,#FFF4D8,#FFE9B8);border:1px solid #F0D28A;border-radius:18px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;box-shadow:0 14px 26px -14px rgba(120,80,0,.5);color:#4A3200;animation:gk .35s ease both}
 .gcard i{flex:none;width:34px;height:34px;border-radius:50%;background:var(--amber);color:#fff;display:grid;place-items:center;font-style:normal}
 .gcard .g1{font-size:11px;letter-spacing:1.4px;font-weight:700;text-transform:uppercase;color:#8A5A00}
+.ptip span,.tcard span{white-space:pre-line}
 .gcard .g2{font-family:Georgia,serif;font-size:16px;line-height:1.4;margin-top:2px}
 .gcard button{font-weight:700;color:#8A5A00;flex:none;padding:2px 0 0}
 @keyframes gk{from{opacity:0;transform:translateY(40px)}}
@@ -1546,7 +1547,7 @@ function buildPages(r,wide){if(wide===undefined)wide=innerWidth>=860;RD.gw=wide;
     tz=s=>splitSent(scaleText(s.t,rf(),r)).reduce((q,t)=>{const L=listify(t);return q+(L?(Math.ceil(L.intro.length/cw)*30+L.items.reduce((u,x)=>u+Math.ceil((x.length+2)/(cw-3))*30+6,0)+(L.tail?Math.ceil(L.tail.length/cw)*30:0)+8):Math.ceil(t.length/cw)*30)},0)+s.tips.reduce((a,t)=>a+Math.ceil(t.length/(cw+6))*24+36,0)+(findTimers(s.t).length?44:0);
     let g=[],tot=0;const flush=()=>{if(!g.length)return;if(g.length===1)P.push({k:'step',n:g[0],ns:[g[0]]});else P.push({k:'step',n:g[0],ns:g,g:1});g=[];tot=0};
     r.steps.forEach((s,n)=>{const t=tz(s),z=t+54;if(z>bud*0.7){flush();P.push({k:'step',n,ns:[n]});return}if(g.length&&(g.length>=4||tot+z>bud))flush();g.push(n);tot+=z});flush()}
-  else{const sz=s=>splitSent(scaleText(s.t,rf(),r)).reduce((q,t)=>{const L=listify(t);return q+(L?(L.items.length+1)*34+(L.tail?29:0):Math.ceil(t.length/46)*29)},0)+84+s.tips.reduce((a,t)=>a+Math.ceil(t.length/50)*24+30,0)+(findTimers(s.t).length?44:0);let g=[],tot=0;
+  else{const sz=s=>splitSent(scaleText(s.t,rf(),r)).reduce((q,t)=>{const L=listify(t);return q+(L?(L.items.length+1)*34+(L.tail?29:0):Math.ceil(t.length/46)*29)},0)+84+s.tips.reduce((a,t)=>a+(Math.ceil(t.length/50)+t.split('\n').length-1)*24+30,0)+(findTimers(s.t).length?44:0);let g=[],tot=0;
     const flush=()=>{if(g.length)P.push({k:'step',n:g[0],ns:g,g:1});g=[];tot=0};
     r.steps.forEach((s,n)=>{const z=sz(s);if(g.length&&(g.length>=4||tot+z>540))flush();g.push(n);tot+=z});flush()}
   P.push({k:'done'});return P}

@@ -1105,8 +1105,8 @@ function thumb(r,big){if(r.photo)return`<img src="${r.photo}" alt="">`;const t=t
 /* ---------- storage ---------- */
 let store=null;try{localStorage.setItem('__t','1');localStorage.removeItem('__t');store=localStorage}catch(e){}
 let recipes=[];
-const RICE_TIP='Rice needs different water. Starting points per 1 cup of rice: basmati 1.5 to 2 cups, sona masoori or ponni about 2 cups, parboiled or idli rice 2.5 cups, brown rice 2.5 to 3 cups. Adjust for your rice, your cooker and the pack instructions.';
-function riceNote(r){if(!r||r.rn)return false;r.rn=1;
+const RICE_TIP='Rice needs different water. Starting points per 1 cup of rice:\n\u2022 Basmati: 1.5 to 2 cups\n\u2022 Sona masoori or ponni: about 2 cups\n\u2022 Parboiled or idli rice: 2.5 cups\n\u2022 Brown rice: 2.5 to 3 cups\nAdjust for your rice, your cooker and the pack instructions.';
+function riceNote(r){if(r&&Array.isArray(r.steps))r.steps.forEach(x=>{if(x.tips)x.tips=x.tips.map(t=>/^Rice needs different water/.test(t)?RICE_TIP:t)});if(!r||r.rn)return false;r.rn=1;
   const st=Array.isArray(r.steps)?r.steps:[];
   if(st.some(s=>(s.tips||[]).some(t=>/different water|water ratio/i.test(t))))return true;
   const main=(r.ingredients||[]).some(i=>/\bcups?\b/i.test(String(i.unit||''))&&/\brice\b/i.test(String(i.name||''))&&!/cooked|leftover|flour|noodle|paper|puffed|flakes|poha|bran|vermicelli/i.test(String(i.name||'')));
@@ -1729,7 +1729,7 @@ function onBookClick(e){
     return}
   if(c){const j=+c.dataset.ci;if(RD.checked.has(j))RD.checked.delete(j);else RD.checked.add(j);c.classList.toggle('done',RD.checked.has(j))}
 }
-function showGood(text,more){const el=$('#rpop');$$('.gcard').forEach(x=>x.remove());el.insertAdjacentHTML('beforeend',`<div class="gcard"><i>${I.bulb}</i><div style="flex:1"><div class="g1">Good to know</div><div class="g2">${esc(text)}</div></div><button data-gx="1">Got it</button></div>`);const g=$('.gcard',el);$('[data-gx]',g).onclick=()=>g.remove();clearTimeout(showGood.h);showGood.h=setTimeout(()=>g.remove(),LS.on?9000:12000)}
+function showGood(text,more){if(more&&more.length)text=[text,...more].join('\n\n');const el=$('#rpop');$$('.gcard').forEach(x=>x.remove());el.insertAdjacentHTML('beforeend',`<div class="gcard"><i>${I.bulb}</i><div style="flex:1"><div class="g1">Good to know</div><div class="g2" style="white-space:pre-line">${esc(text)}</div></div><button data-gx="1">Got it</button></div>`);const g=$('.gcard',el);$('[data-gx]',g).onclick=()=>g.remove();clearTimeout(showGood.h);showGood.h=setTimeout(()=>g.remove(),(LS.on?9000:12000)+(more&&more.length?6000:0))}
 
 /* ---------- read aloud ---------- */
 const LANGS=[['en','English','en-GB'],['hi','Hindi','hi-IN'],['kn','Kannada','kn-IN'],['ta','Tamil','ta-IN'],['te','Telugu','te-IN']];

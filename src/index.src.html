@@ -1105,7 +1105,15 @@ function thumb(r,big){if(r.photo)return`<img src="${r.photo}" alt="">`;const t=t
 /* ---------- storage ---------- */
 let store=null;try{localStorage.setItem('__t','1');localStorage.removeItem('__t');store=localStorage}catch(e){}
 let recipes=[];
-function normRecipe(r){const e=emptyRecipe();for(const k in e)if(r[k]==null)r[k]=e[k];r.id=r.id||uid();r.created=r.created||Date.now();r.steps=r.steps.map(s=>({t:s.t,tips:s.tips||[]}));if(!Array.isArray(r.history))r.history=[];return r}
+const RICE_TIP='Rice needs different water. Starting points per 1 cup of rice: basmati 1.5 to 2 cups, sona masoori or ponni about 2 cups, parboiled or idli rice 2.5 cups, brown rice 2.5 to 3 cups. Adjust for your rice, your cooker and the pack instructions.';
+function riceNote(r){if(!r||r.rn)return false;r.rn=1;
+  const st=Array.isArray(r.steps)?r.steps:[];
+  if(st.some(s=>(s.tips||[]).some(t=>/different water|water ratio/i.test(t))))return true;
+  const main=(r.ingredients||[]).some(i=>/\bcups?\b/i.test(String(i.unit||''))&&/\brice\b/i.test(String(i.name||''))&&!/cooked|leftover|flour|noodle|paper|puffed|flakes|poha|bran|vermicelli/i.test(String(i.name||'')));
+  if(!main)return true;
+  const hit=st.find(s=>{const t=String(s.t||'');return /\b\d[\d./]*\s*(?:cups?|glass(?:es)?)\s+(?:of\s+)?(?:hot\s+|warm\s+|boiling\s+)?water\b/i.test(t)&&!/\b(blend|grind|paste|batter|soak|knead|dough|dilute)\b/i.test(t)});
+  if(hit)hit.tips=[...(hit.tips||[]),RICE_TIP];return true}
+function normRecipe(r){const e=emptyRecipe();for(const k in e)if(r[k]==null)r[k]=e[k];r.id=r.id||uid();r.created=r.created||Date.now();r.steps=r.steps.map(s=>({t:s.t,tips:s.tips||[]}));if(!Array.isArray(r.history))r.history=[];riceNote(r);return r}
 function load(){try{const a=JSON.parse(store&&store.getItem('yummy-v1')||'[]');return Array.isArray(a)?a.map(normRecipe):[]}catch(e){return[]}}
 function persist(){
   if(!store){if(!persist.w){persist.w=1;toast('Saving is off in this view. Use Settings, then Create backup.',4000)}return}
@@ -2705,7 +2713,7 @@ async function otaCheck(manual){
     st('Update ready. Restart to apply.');otaPrompt();
   }catch(e){const m=String(e&&e.message||e);st(!manual?'':/^http (404|401|403)/.test(m)?'No updates are published for this app yet.':/^http/.test(m)?'The update server had a problem. Try again later.':m==='bad file'?'The update file was incomplete. Try again.':'Could not reach the update server. ('+m.slice(0,90)+')')}
 }
-loadMeta();applyTheme();recipes=load();seedDefaults();
+loadMeta();applyTheme();recipes=load();seedDefaults();{let ch=0;for(const r of recipes){if(!r.rn){riceNote(r);ch=1}}if(ch)try{persist()}catch(e){}}
 migrateDiet();
 (()=>{let ch=false;const ks=Object.keys(DISH);for(const p of meta.profiles){if(!p.photo&&!dishKey(p.av)){p.av='svg:'+ks[Math.abs(hash(String(p.id)))%ks.length];ch=true}}if(ch)saveMeta()})();
 if(!meta.prefs.tv2){meta.prefs.tv2=1;if(meta.prefs.tours)delete meta.prefs.tours.home;saveMeta()}

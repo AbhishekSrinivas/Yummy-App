@@ -1249,7 +1249,7 @@ function catTiles(){
   const map=new Map();recipes.forEach(r=>r.cats.forEach(c=>{const k=c.toLowerCase();if(!map.has(k))map.set(k,{k,name:c,list:[]});map.get(k).list.push(r)}));
   const rest=[...map.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
   const rec=[...recipes].sort((a,b)=>b.created-a.created),favs=rec.filter(r=>isFav(r.id));
-  return[{k:'__fav',name:'Favorites',list:favs,fav:1},{k:'__all',name:'All',list:rec},...rest.map(t=>({...t,list:[...t.list].sort((a,b)=>b.created-a.created)}))];
+  return[{k:'__all',name:'All',list:rec},...rest.map(t=>({...t,list:[...t.list].sort((a,b)=>b.created-a.created)}))];
 }
 function browseName(){if(String(browse).startsWith('col:')){const c=colById(browse.slice(4));return c?c.name:'Collection'}if(browse==='__fav')return'Favorites';if(browse==='__all')return'All';const t=catTiles().find(x=>x.k===browse);return t?t.name:browse}
 function backupDue(){return recipes.length>=3&&Date.now()-(meta.lastBackup||0)>14*864e5&&Date.now()>(meta.snooze||0)}
@@ -2435,7 +2435,7 @@ const TOURS={
    ['.qb[data-q="plan"]','Plan and reminders','Plan recipes for the week, add them all to grocery, and turn on a daily reminder. Reminders show while Yummy is open; reminders with the app closed need the Android app.'],
    ['.qb[data-q="sur"]','Surprise me','Cannot decide? Get a random recipe, filter by time or pantry, and see ideas for right now.'],
    ['#addFab','Add a recipe','Paste the text from your Gemini Gem, scan a photo, or import a zip of many recipes at once. You can review and rename each one.'],
-   ['.ctiles','Categories','Tap a category to browse. Lists are A to Z, and you can switch to your own order. Starred recipes are all in Favorites.'],
+   ['.ctiles','Categories','Tap a category to browse. Lists are A to Z, and you can switch to your own order. Starred recipes are in the Favorites button.'],
    ['#navProf','Profiles','Each profile keeps its own favorites, grocery list and plan. They sync across your devices.'],
    ['#navMore','Settings','Light or dark look, sync, backup, and this tour again any time.']],
   list:[['[data-sort]','Sort','Tap to switch between A to Z, Z to A and Custom. In Custom, drag the dots on a row to put recipes in your own order.'],

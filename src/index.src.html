@@ -658,6 +658,9 @@ html.ed .rfab{border-radius:0!important}
 .stylebox{margin:10px 0 0;display:flex;align-items:center;gap:8px;font:600 12px 'Lexend',sans-serif}.stylebox select{flex:1;min-width:0;height:38px;border:1px solid #C9D3DB;border-radius:10px;background:#fff;color:#12202B;font:500 14px Georgia,serif;padding:0 8px}html.dark .stylebox select{background:#2A2F35;color:#E8EEF2;border-color:#464C54}
 .dupnote{margin:8px 0 0;padding:6px 8px 6px 10px;border:1px dashed #9AA7B2;border-radius:10px;font:500 12px/1.2 Georgia,serif;display:flex;gap:8px;align-items:center;justify-content:space-between}.dupnote span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dupnote .btn{flex:none;width:auto!important;height:32px;padding:0 12px;font-size:12px}
 .tipsfill{display:flex;flex-direction:column}.tipsfill .tcard{flex:1 0 auto;align-items:center;min-height:max-content;border-radius:22px;padding:5% 6%;gap:5%;overflow:visible}.tipsfill .tcard,.tipsfill .ptip{margin-bottom:12px}.tipsfill .tcard i{width:clamp(34px,9%,56px);height:clamp(34px,9%,56px);align-self:flex-start}.tipsfill .tcard span{font-family:Georgia,serif;line-height:1.4}.tipsfill.n1 .tcard span{font-size:min(calc(var(--pw)/12),calc(var(--ph)/19))}.tipsfill.n2 .tcard span{font-size:min(calc(var(--pw)/15),calc(var(--ph)/25))}.tipsfill.n3 .tcard span{font-size:min(calc(var(--pw)/19),calc(var(--ph)/32))}.tipsfill .ptip{flex:none}
+.ktabs{margin:4px 0 10px}.ktabs button.on{background:var(--card,#fff);color:var(--tx);box-shadow:0 1px 3px rgba(16,32,43,.14)}.ktabs small{opacity:.6;font-weight:500;margin-left:3px}
+.combos{display:flex;flex-direction:column;gap:10px}.combo{padding:12px 14px}.cbt{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.cbi{font:inherit;font-weight:600;font-size:14px;padding:7px 11px;border-radius:12px;background:var(--l6);color:#fff}.cbx{font-size:13px;padding:6px 10px;border-radius:12px;border:1px dashed var(--mut);color:var(--mut)}.cbp{color:var(--mut);font-weight:600}
 </style>
 </head>
 <body>
@@ -1246,6 +1249,41 @@ function openStockPick(id){
   };
 }
 
+let bTab='main';
+const SIDE_RE=/\b(vada|vade|vadai|vadey|bonda|bajji|bhajji|pakora|pakoda|chutney|chutneys|raita|pachadi|pickle|thokku|podi|papad|papadum|appalam|poriyal|palya|kootu|koottu|gojju|kosambari|salad|dip|sauce|side)\b/i;
+const BF_SIDE_RE=/\b(sambar|sambhar|saagu|kurma|korma|gravy|usli)\b/i;
+function kindOf(r,cat){
+  if(r.kind==='main'||r.kind==='side')return r.kind;
+  const t=(r.title||'')+' '+(r.tags||[]).join(' ');
+  const cs=(r.cats||[]).join(' ').toLowerCase();
+  if(SIDE_RE.test(t)&&!/\b(rice|bath|pulao|biryani|dosa|idli|upma)\b/i.test(r.title||''))return'side';
+  if(/chutney and sides/.test(cs)&&!/\b(dosa|idli|upma|bath|rice)\b/i.test(r.title||''))return'side';
+  if(/breakfast|tiffin/i.test(cat||'')&&BF_SIDE_RE.test(r.title||''))return'side';
+  return'main';
+}
+const coreName=t=>(t||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/\b(recipe|style|easy|quick|instant|homemade|home-style)\b/g,' ').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+function combosFor(list){
+  const out=[],seen=new Set();
+  const cores=recipes.map(o=>({o,c:coreName(o.title)})).filter(x=>x.c.length>=4);
+  list.forEach(r=>{
+    const txt=[r.summary,...(r.tips||[]),...(r.notes||[]),...r.steps.flatMap(st=>st.tips||[])].filter(Boolean).join(' . ');
+    const sents=txt.split(/(?<=[.!?])\s+|\s\.\s/).filter(x=>/\b(serve[sd]?|served|combination|combo|pair(?:s|ed)?|goes? (?:well )?with|accompan\w+|alongside|best with|eaten with)\b/i.test(x));
+    const partners=new Map(),extras=[];
+    sents.forEach(sn=>{
+      const low=sn.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ');
+      cores.forEach(({o,c})=>{if(o.id!==r.id&&c!==coreName(r.title)&&(' '+low+' ').includes(' '+c+' '))partners.set(o.id,o)});
+      const m=sn.match(/\b(?:served?|best|goes? well|pairs?|eaten|accompanied)(?: hot| warm| best| well)?\s+(?:with|alongside|by)\s+([^.;]+)/i);
+      if(m)m[1].split(/,|\band\b|\bor\b|\/|&/i).map(x=>x.replace(/\([^)]*\)/g,'').replace(/^\s*(?:a|an|the|some|hot|steamed|fresh|warm|your favorite|any)\s+/i,'').trim()).filter(x=>x&&x.length>2&&x.length<32&&x.split(' ').length<=4).forEach(x=>{if(!extras.some(e=>e.toLowerCase()===x.toLowerCase()))extras.push(x)});
+    });
+    const pl=[...partners.values()];
+    const ex=extras.filter(x=>!pl.some(o=>coreName(o.title).includes(coreName(x))||coreName(x).includes(coreName(o.title))));
+    if(!pl.length&&!ex.length)return;
+    const key=pl.length&&!ex.length?[r.id,...pl.map(o=>o.id)].sort().join('|'):r.id;
+    if(seen.has(key))return;seen.add(key);
+    out.push({main:r,partners:pl,extras:ex.slice(0,4)});
+  });
+  return out;
+}
 function catTiles(){
   const map=new Map();recipes.forEach(r=>r.cats.forEach(c=>{const k=c.toLowerCase();if(!map.has(k))map.set(k,{k,name:c,list:[]});map.get(k).list.push(r)}));
   const rest=[...map.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
@@ -1327,23 +1365,30 @@ function render(){
   if(eCat)rows=rows.filter(x=>x.r.cats.some(c=>c.toLowerCase()===eCat));
   if(activeDiet.size)rows=rows.filter(x=>[...activeDiet].every(k=>dietOk(x.r,k)));
   if(activeSpeed){rows=rows.filter(x=>speedOf(x.r)===activeSpeed);rows.sort((a,b)=>(totalMin(a.r)||999)-(totalMin(b.r)||999))}else if(!q)rows=sortRows(rows);
+  const tabsOn=!q&&(eCat||browse==='__all'),ctxCat=eCat?browseName():'';
+  let comboList=[],kc={main:0,side:0};
+  if(tabsOn){rows.forEach(x=>kc[kindOf(x.r,ctxCat)]++);comboList=combosFor(rows.map(x=>x.r));if(bTab==='combo'){}else rows=rows.filter(x=>kindOf(x.r,ctxCat)===bTab)}
+  const segH=tabsOn?`<div class="seg ktabs">${[['main','Mains',kc.main],['side','Sides',kc.side],['combo','Combos',comboList.length]].map(([k,n,c])=>`<button class="${bTab===k?'on':''}" data-ktab="${k}">${n} <small>${c}</small></button>`).join('')}</div>`:'';
+  const comboH=`<div class="combos">${comboList.length?comboList.map(cb=>`<div class="combo glass"><div class="cbt">${[cb.main,...cb.partners].map(o=>`<button class="cbi" data-copen="${esc(o.id)}">${esc(o.title.replace(/\s*\([^)]*\)/g,''))}</button>`).join('<span class="cbp">+</span>')}${cb.extras.map(x=>`<span class="cbp">+</span><span class="cbx">${esc(x)}</span>`).join('')}</div></div>`).join(''):'<div class="empty"><b>&#127869;</b>No combos found here yet. They are picked up from serve-with notes in your recipes.</div>'}</div>`;
   const custom=!q&&!activeSpeed&&(meta.prefs.sort||'az')==='custom';
   const nf=(activeSpeed?1:0)+activeDiet.size;
   const act=[];activeDiet.forEach(k=>act.push(`<button class="tchip on" data-diet="${k}">${DIETS.find(d=>d[0]===k)[1]}<span class="x">&times;</span></button>`));if(activeSpeed)act.push(`<button class="tchip on" data-speed="${activeSpeed}">${SPEEDS.find(s=>s[0]===activeSpeed)[1]}<span class="x">&times;</span></button>`);
-  const stick=`<div class="stick"><div class="frow">${q?`<button class="tchip" data-bk="1">&lsaquo; Categories</button>`:`<button class="tchip" data-bk="1">&lsaquo; Categories</button>`}${isCol?'<button class="tchip" data-ecol="1">Edit</button>':''}<button class="tchip" data-sort="1" style="gap:6px">${ICO('<path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/>',14,2.2)}${SORTL[meta.prefs.sort||'az']}</button><button class="tchip ${fopen?'on':''}" data-fopen="1" style="gap:6px">Filters${nf?' ('+nf+')':''} ${fopen?'&#9652;':'&#9662;'}</button>${act.join('')}</div>${fopen?`<div class="fpanel glass"><div class="sec">Time</div><div class="tagrow">${SPEEDS.map(([k,n,d])=>`<button class="tchip ${k===activeSpeed?'on':''}" data-speed="${k}">${n} &middot; ${d}</button>`).join('')}</div><div class="sec">Diet</div><div class="tagrow" style="flex-wrap:wrap;overflow:visible">${DIETS.map(([k,n])=>`<button class="tchip ${activeDiet.has(k)?'on':''}" data-diet="${k}">${n}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Based on the ingredient names. Check the recipe against your own rules.</p></div>`:''}</div><div class="ctitle2">${q?'Search results':esc(browseName())}<span>${rows.length} recipe${rows.length===1?'':'s'}</span></div>`;
+  const stick=`<div class="stick"><div class="frow">${q?`<button class="tchip" data-bk="1">&lsaquo; Categories</button>`:`<button class="tchip" data-bk="1">&lsaquo; Categories</button>`}${isCol?'<button class="tchip" data-ecol="1">Edit</button>':''}<button class="tchip" data-sort="1" style="gap:6px">${ICO('<path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/>',14,2.2)}${SORTL[meta.prefs.sort||'az']}</button><button class="tchip ${fopen?'on':''}" data-fopen="1" style="gap:6px">Filters${nf?' ('+nf+')':''} ${fopen?'&#9652;':'&#9662;'}</button>${act.join('')}</div>${fopen?`<div class="fpanel glass"><div class="sec">Time</div><div class="tagrow">${SPEEDS.map(([k,n,d])=>`<button class="tchip ${k===activeSpeed?'on':''}" data-speed="${k}">${n} &middot; ${d}</button>`).join('')}</div><div class="sec">Diet</div><div class="tagrow" style="flex-wrap:wrap;overflow:visible">${DIETS.map(([k,n])=>`<button class="tchip ${activeDiet.has(k)?'on':''}" data-diet="${k}">${n}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Based on the ingredient names. Check the recipe against your own rules.</p></div>`:''}</div><div class="ctitle2">${q?'Search results':esc(browseName())}<span>${tabsOn&&bTab==='combo'?comboList.length+' combo'+(comboList.length===1?'':'s'):rows.length+' recipe'+(rows.length===1?'':'s')}</span></div>`;
   const terms=termsOf(q,false);
   const bk=backupDue()?`<div class="bk glass"><b>Time for a backup</b><span class="hint" style="flex:1 1 100%">${meta.lastBackup?'Your last backup was '+Math.round((Date.now()-meta.lastBackup)/864e5)+' days ago.':'You have not made a backup yet.'} Recipes live on this device only.</span><button class="btn sm" data-act="bkcopy">Create backup</button><button class="btn out sm" data-act="bklater">Later</button></div>`:'';
-  m.innerHTML=stick+(rows.length?`<div class="grid">${rows.map(({r,snip})=>`<div class="rc glass${custom?' cu':''}" role="button" tabindex="0" data-id="${esc(r.id)}">${custom?`<span class="dh" data-dh="${esc(r.id)}" aria-label="Drag to reorder">${ICO('<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',18,2)}</span>`:''}<div class="thumb">${thumb(r)}</div><span class="fav ${isFav(r.id)?'on':''}" data-fav="${esc(r.id)}" aria-label="Favorite">${I.star.replace('fill="none"',isFav(r.id)?'fill="currentColor"':'fill="none"')}</span><div class="rcb"><h3>${hl(r.title,terms)}</h3>${r.creator?`<div class="by">${hl(r.creator,terms)}</div>`:''}${snip?`<div class="snip">${esc(snip.label)}: ${hl(snip.text,terms)}</div>`:''}<div class="chips">${meatIn(r).length?'<span class="chip mtc">Contains meat</span>':''}<span class="chip l">${r.ingredients.length} items</span><span class="chip">${r.steps.length} steps</span>${totalMin(r)?`<span class="chip">${totalMin(r)} min</span>`:''}</div></div></div>`).join('')}</div>`:`<div class="empty"><b>${eFav?'&#9733;':'&#128269;'}</b>${eFav?'No favorites yet. Tap the star on a recipe.':'Nothing matches. Try the Ask button for questions.'}</div>`);
+  m.innerHTML=stick+segH+(tabsOn&&bTab==='combo'?comboH:rows.length?`<div class="grid">${rows.map(({r,snip})=>`<div class="rc glass${custom?' cu':''}" role="button" tabindex="0" data-id="${esc(r.id)}">${custom?`<span class="dh" data-dh="${esc(r.id)}" aria-label="Drag to reorder">${ICO('<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',18,2)}</span>`:''}<div class="thumb">${thumb(r)}</div><span class="fav ${isFav(r.id)?'on':''}" data-fav="${esc(r.id)}" aria-label="Favorite">${I.star.replace('fill="none"',isFav(r.id)?'fill="currentColor"':'fill="none"')}</span><div class="rcb"><h3>${hl(r.title,terms)}</h3>${r.creator?`<div class="by">${hl(r.creator,terms)}</div>`:''}${snip?`<div class="snip">${esc(snip.label)}: ${hl(snip.text,terms)}</div>`:''}<div class="chips">${meatIn(r).length?'<span class="chip mtc">Contains meat</span>':''}<span class="chip l">${r.ingredients.length} items</span><span class="chip">${r.steps.length} steps</span>${totalMin(r)?`<span class="chip">${totalMin(r)} min</span>`:''}</div></div></div>`).join('')}</div>`:`<div class="empty"><b>${eFav?'&#9733;':'&#128269;'}</b>${eFav?'No favorites yet. Tap the star on a recipe.':'Nothing matches. Try the Ask button for questions.'}</div>`);
 }
 $('#main').addEventListener('click',e=>{
   const a=e.target.closest('[data-act]');
   if(a){if(a.dataset.act==='bkcopy'){doBackupCopy()}else if(a.dataset.act==='bklater'){meta.snooze=Date.now()+3*864e5;saveMeta();render()}return}
+  const kt=e.target.closest('[data-ktab]');if(kt){bTab=kt.dataset.ktab;render();window.scrollTo(0,0);return}
+  const co=e.target.closest('[data-copen]');if(co){openRecipe(co.dataset.copen);return}
   if(e.target.closest('[data-newcol]')){openColNew();return}
   if(e.target.closest('[data-ecol]')){openColEdit(browse.slice(4));return}
   if(e.target.closest('.dh')||Date.now()-(window._lpEnd||0)<500)return;
   if(e.target.closest('[data-sort]')){nextSort();render();return}
   const fo=e.target.closest('[data-fopen]');if(fo){fopen=!fopen;render();return}
-  const bt=e.target.closest('[data-browse]');if(bt){browse=bt.dataset.browse;activeSpeed='';activeDiet=new Set();fopen=false;armTrap();go(render);window.scrollTo(0,0);setTimeout(()=>tour('list'),800);return}
+  const bt=e.target.closest('[data-browse]');if(bt){browse=bt.dataset.browse;bTab='main';activeSpeed='';activeDiet=new Set();fopen=false;armTrap();go(render);window.scrollTo(0,0);setTimeout(()=>tour('list'),800);return}
   if(e.target.closest('[data-bk]')){browse=null;$('#q').value='';go(render);window.scrollTo(0,0);return}
   const dt=e.target.closest('[data-diet]');if(dt){const k=dt.dataset.diet;if(activeDiet.has(k))activeDiet.delete(k);else activeDiet.add(k);if(!browse&&!$('#q').value.trim())browse='__all';render();return}
   const sp=e.target.closest('[data-speed]');if(sp){activeSpeed=activeSpeed===sp.dataset.speed?'':sp.dataset.speed;render();return}

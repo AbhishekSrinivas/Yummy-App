@@ -675,7 +675,7 @@ html.ed .rfab{border-radius:0!important}
     <button class="ibtn" id="navMore" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
   <div id="hero" class="hero"></div>
-  <div class="srow"><div id="contw"></div><input class="search" id="q" type="search" placeholder="Search recipes, ingredients, tips"></div>
+  <div class="srow"><div id="contw"></div><input class="search" id="q" type="search" placeholder="Search recipes, tags, categories"></div>
   <div id="main"></div>
 </div>
 <button class="addfab sfab" id="srchFab" aria-label="Search"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
@@ -915,7 +915,8 @@ function searchRecipes(list,q){
   const terms=termsOf(q,false);if(!terms.length)return list.map(r=>({r,snip:null}));
   const out=[];
   for(const r of list){
-    const us=units(r),all=new Set();let score=0,best=null,bs=0;
+    const us=[{k:'title',w:6,text:r.title+(r.titleOrig?' '+r.titleOrig:'')}];if(r.tags.length)us.push({k:'tags',w:3,text:r.tags.join(', '),label:'Tags'});if((r.cats||[]).length)us.push({k:'cats',w:2,text:r.cats.join(', '),label:'Category'});
+    const all=new Set();let score=0,best=null,bs=0;
     for(const u of us){
       const words=tok(u.text);let hit=0;
       for(const t of terms){if(words.some(w=>wordHit(w,[t]))){hit++;all.add(t)}}

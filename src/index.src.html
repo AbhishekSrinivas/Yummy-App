@@ -993,6 +993,9 @@ function findImg(imgs,...stems){
   return best;
 }
 const INDLANG=/^(kannada|telugu|tamil|malayalam|hindi|marathi|bengali|gujarati|punjabi|odia|konkani|tulu)$/i;
+const KEEP_RE=/batter|\bdough\b|\bpodi\b|\bpowder\b|masala paste|chivda|\bmixture\b|kadle ?puri|kadlepuri|murukku|chakli|kodubale|nippattu|thattai|\bladdu|\bladoo|\bpickle|thokku|make.?ahead|meal.?prep|freezer|stock\b/i;
+const isKeeper=r=>(r.cats||[]).some(c=>/^make ahead$/i.test(c));
+function shelfOf(r){const tx=[...(r.tips||[]),...(r.notes||[]),...r.steps.flatMap(x=>x.tips||[]),r.summary||''];for(const t of tx){if(!/fridge|refrigerat|store|keeps?|shelf|last|freez|airtight/i.test(t))continue;const m=t.match(/(\d+)\s*(?:-|to)?\s*(\d+)?\s*(day|week)s?/i);if(m){const n=m[2]||m[1];return'Keeps '+(m[2]?m[1]+'-'+m[2]:m[1])+' '+m[3].toLowerCase()+(n==='1'?'':'s')}}return''}
 function autoCats(r){
   const out=[],add=c=>{if(!out.includes(c))out.push(c)};
   /* spoken language of the video is not a cuisine or dish type, so it never becomes a category */
@@ -1014,6 +1017,7 @@ function autoCats(r){
     [/pulao|biryani|\brice\b|khichdi|puliyogare|pongal|\bbath\b/,'Rice dish'],
     [/noodle|pasta|spaghetti|ramen/,'Noodles and pasta']];
   for(const[re,c]of T)if(re.test(t))add(c);
+  if(KEEP_RE.test(t))add('Make Ahead');
   if(r.ingredients.length>=3){
     if(RX_EGG.test(names))add('Egg dish');
     else if(!r.ingredients.some(i=>RX_MEAT.test(i.name)))add('Vegetarian');
@@ -1318,11 +1322,12 @@ function suggestions(){
     const sp=speedOf(r);if(tod==='night'||tod==='evening'||tod==='morning'){if(sp==='instant')v+=2;else if(sp==='quick')v+=1}
     if((k==='cold'||k==='rain'||k==='snow'||tod==='night')&&r.cats.some(c=>/comfort/i.test(c)))v+=1;
     if(isFav(r.id))v+=1;
+    if(isKeeper(r)&&(tod==='evening'||tod==='night')&&/batter/i.test(T))v+=3;
     v+=rng(hash(day+r.id))()*1.5;return{r,v}
   }).sort((a,b)=>b.v-a.v);
   const hint={cold:'Something warm',rain:'Something hot for the rain',snow:'Something warm',hot:'Something light and cool',mild:''}[k]||'';
   const todHint={morning:'Easy start',noon:'Good lunch picks',evening:'Evening bites',night:'Quick and light'}[tod];
-  return{list:sc.slice(0,3).map(x=>x.r),why:(meta.wx?(WXTXT[k]||'')+' '+showT(meta.wx.temp)+'. ':'')+(hint||todHint)+'.'}
+  return{list:sc.slice(0,3).map(x=>x.r),why:(meta.wx?(WXTXT[k]||'')+' '+showT(meta.wx.temp)+'. ':'')+(sc.slice(0,3).some(x=>isKeeper(x.r)&&/batter/i.test(x.r.title)&&(tod==='evening'||tod==='night'))?'Start a batter tonight for tomorrow':(hint||todHint))+'.'}
 }
 function orderIds(){const ids=recipes.map(r=>r.id),has=new Set(ids);let o=(meta.prefs.order||[]).filter(id=>has.has(id));const seen=new Set(o);const miss=recipes.filter(r=>!seen.has(r.id)).sort((a,b)=>b.created-a.created).map(r=>r.id);return[...miss,...o]}
 const SORTL={az:'A to Z',za:'Z to A',custom:'Custom'};
@@ -1333,11 +1338,23 @@ function sortRows(rows){
   return[...rows].sort((a,b)=>{return d*String(a.r.title||'').localeCompare(String(b.r.title||''),undefined,{sensitivity:'base',numeric:true})})
 }
 function nextSort(){const cur=meta.prefs.sort||'az',nx=cur==='az'?'za':cur==='za'?'custom':'az';if(nx==='custom'&&!(meta.prefs.order&&meta.prefs.order.length)){meta.prefs.order=[...recipes].sort((a,b)=>String(a.title).localeCompare(String(b.title),undefined,{sensitivity:'base',numeric:true})).map(r=>r.id)}meta.prefs.sort=nx;saveMeta()}
+function keepPicks(){
+  const ks=recipes.filter(isKeeper);if(!ks.length)return[];
+  const day=new Date().toDateString();
+  return ks.map(r=>({r,t:lastCooked(r.id)||0})).sort((a,b)=>(a.t-b.t)||(hash(day+a.r.id)-hash(day+b.r.id))).slice(0,3);
+}
+function keepHtml(){
+  const ks=keepPicks();if(!ks.length)return'';
+  const d=new Date().getDay(),we=d===0||d===6||d===5;
+  return`<div class="keep"><div class="sec" style="padding-bottom:0">${we?'Good day to prep ahead':'Make once, use all week'}</div><div class="sub" style="margin-top:4px">${we?'Batters, doughs and snacks that keep for days.':'Things you can make now and use on busy days.'}</div><div class="sugs">${ks.map(x=>`<button class="sug glass" data-sid="${esc(x.r.id)}"><span class="sth">${thumb(x.r)}</span><span class="stt"><b>${esc(x.r.title)}</b><small>${esc(shelfOf(x.r)||(x.t?'Last made '+ago(x.t):'Not made yet'))}</small></span></button>`).join('')}</div></div>`;
+}
 function suggestHtml(){
   const tod=todPart(),q=recipes.filter(r=>{const t=totalMin(r);return t!=null&&t<=30}).length,sg=suggestions(),old=oldPicks();
+  const kd=new Date().getDay(),kwe=kd===0||kd===6||kd===5,kh=keepHtml();
   const wxb=!meta.wx&&!meta.wxOn&&navigator.geolocation?`<button class="tchip" data-q="wx">Use weather</button>`:'';
-  return`<div class="sec" style="padding-bottom:0">What to cook ${TODNAME[tod]}</div><div class="sub" style="margin-top:4px">${recipes.length?esc(sg.why)+(q?' '+q+' under 30 minutes.':''):'Your stash is empty'}</div>${wxb?`<div class="row" style="margin-top:8px">${wxb}</div>`:''}
+  return(kwe?kh:'')+`<div class="sec" style="padding-bottom:0">What to cook ${TODNAME[tod]}</div><div class="sub" style="margin-top:4px">${recipes.length?esc(sg.why)+(q?' '+q+' under 30 minutes.':''):'Your stash is empty'}</div>${wxb?`<div class="row" style="margin-top:8px">${wxb}</div>`:''}
   ${sg.list.length?`<div class="sugs">${sg.list.map(r=>`<button class="sug glass" data-sid="${esc(r.id)}"><span class="sth">${thumb(r)}</span><span class="stt"><b>${esc(r.title)}</b><small>${[speedOf(r)&&SPEEDS.find(x=>x[0]===speedOf(r))[1],totalMin(r)&&totalMin(r)+' min'].filter(Boolean).join(' · ')}</small></span></button>`).join('')}</div>`:''}
+  ${kwe?'':kh}
   ${old.length?`<div class="old"><div class="sec">Haven't made this in a while</div><div class="sugs">${old.map(x=>`<button class="sug glass" data-sid="${esc(x.r.id)}"><span class="sth">${thumb(x.r)}</span><span class="stt"><b>${esc(x.r.title)}</b><small>${x.t?'Last made '+ago(x.t):'Not made yet'}</small></span></button>`).join('')}</div></div>`:''}`;
 }
 function drawHero(){
@@ -2771,7 +2788,7 @@ async function otaCheck(manual){
     st('Update ready. Restart to apply.');otaPrompt();
   }catch(e){const m=String(e&&e.message||e);st(!manual?'':/^http (404|401|403)/.test(m)?'No updates are published for this app yet.':/^http/.test(m)?'The update server had a problem. Try again later.':m==='bad file'?'The update file was incomplete. Try again.':'Could not reach the update server. ('+m.slice(0,90)+')')}
 }
-loadMeta();applyTheme();recipes=load();seedDefaults();{let ch=0;for(const r of recipes){if(!r.rn){riceNote(r);ch=1}}if(ch)try{persist()}catch(e){}}
+loadMeta();applyTheme();recipes=load();seedDefaults();{let ch=0;for(const r of recipes){if(!r.rn){riceNote(r);ch=1}if(!r.ma){r.ma=1;ch=1;if(KEEP_RE.test((r.title+' '+r.tags.join(' ')).toLowerCase())&&!isKeeper(r))r.cats=[...r.cats,'Make Ahead']}}if(ch)try{persist()}catch(e){}}
 migrateDiet();
 (()=>{let ch=false;const ks=Object.keys(DISH);for(const p of meta.profiles){if(!p.photo&&!dishKey(p.av)){p.av='svg:'+ks[Math.abs(hash(String(p.id)))%ks.length];ch=true}}if(ch)saveMeta()})();
 if(!meta.prefs.tv2){meta.prefs.tv2=1;if(meta.prefs.tours)delete meta.prefs.tours.home;saveMeta()}
